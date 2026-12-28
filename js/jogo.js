@@ -15,7 +15,7 @@ const pl = (n, s, p = s + 's') => `${n} ${n === 1 ? s : p}`, movel = Ctl.ehMovel
 const espera = ms => new Promise(ok => setTimeout(ok, ms)), respira = () => new Promise(ok => { const t = setTimeout(ok, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); ok(); }, 0)); });
 
 // ---------- carregamento ----------
-const DICAS = ['Capitão preso no triângulo perde a vez. Bata com força!', 'Na ordem, parar antes da linha vale mais do que passar.', 'Segure Shift para mirar bem devagar.', 'Na Borroca, chegar devagar ajuda a peteca a cair no buraco.', 'Zoe um bot na hora da mira: com raiva, ele erra mais.', 'No Cai, o círculo branco mostra onde o vermelho vai fechar.', 'Com o poder da Borroca, um acerto tira o outro do jogo.', 'Acertar de lado joga a peteca para o outro lado.'];
+const DICAS = ['Capitão que para dentro do triângulo sai do jogo. Bata para atravessar!', 'Na ordem, parar antes da linha vale mais do que passar.', 'Segure Shift para mirar bem devagar.', 'Na Borroca, chegar devagar ajuda a peteca a cair no buraco.', 'Zoe um bot na hora da mira: com raiva, ele erra mais.', 'No Cai, o círculo branco mostra onde o vermelho vai fechar.', 'Com o poder da Borroca, um acerto tira o outro do jogo.', 'Acertar de lado joga a peteca para o outro lado.'];
 if (movel) DICAS.splice(2, 1);
 let cheio = 0;
 function carga(p, dica) { cheio = Math.max(cheio, p); $('cgBarra').style.transform = `scaleX(${cheio})`; $('cgAnda').style.transform = `translateX(${cheio * 100}%)`; if (dica) $('cgDica').textContent = dica; }
@@ -29,8 +29,8 @@ async function carregando(texto, etapas, minimo) {
 const mundo = new Mundo($('tela'), movel); mundo.calmo = calmo;
 let P = null, demo = null, pausado = false, meninos = [], quadro = null, giroCam = 0, girando = null, carga0 = null, forca = 0, relogio = 0, pedeReplay = null, tiroDe = null, semSalto = false, derrotas = 0, inicioP = 0, batidas = 0, ultimaPessoa = 0, cam3 = null;
 const op = { replay: le('replay') !== 'nao', zoaBots: le('zoaBots') !== 'nao', ajuda: !movel && le('ajuda') !== 'nao' };
-const conf = { modo: 'triangulo', nivel: 'medio', premio: true, lugares: ['eu', 'bot', 'bot', 'vazio'] };
-{ const g = leJ('ajustes'); if (g) { if (['triangulo', 'borroca', 'cai'].includes(g.modo)) conf.modo = g.modo; if (NIVEIS[g.nivel]) conf.nivel = g.nivel; if (typeof g.premio === 'boolean') conf.premio = g.premio; if (Array.isArray(g.lugares) && g.lugares.length === 4) conf.lugares = ['eu', ...g.lugares.slice(1).map(l => ['bot', 'visita', 'vazio', 'vaga1', 'vaga2', 'vaga3'].includes(l) ? l : 'bot')]; } }
+const BOLSOS = [5, 10, 15, 20], conf = { modo: 'triangulo', nivel: 'medio', premio: true, bolso: 10, lugares: ['eu', 'bot', 'bot', 'vazio'] };
+{ const g = leJ('ajustes'); if (g) { if (['triangulo', 'borroca', 'cai'].includes(g.modo)) conf.modo = g.modo; if (NIVEIS[g.nivel]) conf.nivel = g.nivel; if (typeof g.premio === 'boolean') conf.premio = g.premio; if (BOLSOS.includes(g.bolso)) conf.bolso = g.bolso; if (Array.isArray(g.lugares) && g.lugares.length === 4) conf.lugares = ['eu', ...g.lugares.slice(1).map(l => ['bot', 'visita', 'vazio', 'vaga1', 'vaga2', 'vaga3'].includes(l) ? l : 'bot')]; } }
 const guardaConf = () => poe('ajustes', JSON.stringify(conf));
 let S = null; // personagem aberto
 const aviso = t => { const m = { salvo: 'Salvo', naoSalva: 'Este navegador não está salvando. Copie o código do personagem antes de fechar.', outraAba: 'Este personagem está aberto em outra aba.' }[t] || t; $('salvo').textContent = m; $('salvo').classList.add('sim'); clearTimeout(aviso.t); aviso.t = setTimeout(() => $('salvo').classList.remove('sim'), t === 'salvo' ? 1000 : 4500); };
@@ -88,7 +88,7 @@ function acontece(e) {
   switch (e.t) {
     case 'aposta': if (!demo && !p.js[e.j].bot) abreAposta(e.j); else anuncia(`${nome(e.j)} foi sorteado`, 'Está escolhendo quantas petecas valem', e.j, 9); break;
     case 'apostou': esconde('aposta'); monta(p); anuncia(`Vale ${pl(e.vale, 'peteca')} de cada`, e.quem != null ? `${nome(e.quem)} só tem ${e.vale}, então é ele quem dita` : '', e.j, 2); if (!demo) Som.caixa(); pintaPlacar(); break;
-    case 'vezOrdem': pegaVez(e.j); anuncia(e.desempate ? `Desempate: ${sujeito(e.j, 'sua vez', '')}` : sujeito(e.j, 'Sua vez na ordem', 'joga pela ordem'), p.modo === 'triangulo' ? 'Pare o mais perto da linha, de preferência antes dela' : 'Chegue o mais perto do buraco lá do fundo', e.j, 2.6); break;
+    case 'vezOrdem': pegaVez(e.j); anuncia(e.desempate ? `Desempate: ${sujeito(e.j, 'sua vez', '')}` : sujeito(e.j, 'Sua vez na ordem', 'joga pela ordem'), p.modo === 'triangulo' ? 'Pare perto da linha, de preferência antes dela' : 'Chegue o mais perto do buraco lá do fundo', e.j, 2.6); break;
     case 'mediu': { const m = (e.d * METRO * 100).toFixed(0); anuncia(e.dentro ? 'Caiu no buraco!' : `${m} cm`, e.dentro ? 'Começa jogando' : p.modo === 'triangulo' ? (e.passou ? 'Passou da linha' : 'Antes da linha') : 'do buraco', e.j, 1.6); if (e.dentro) { fx('buraco', { x: b.x, z: b.z }); reage(e.j, 'festa'); } break; }
     case 'empate': anuncia('Empate!', e.js.map(nome).join(' e ') + ' jogam de novo', null, 1.8); break;
     case 'ordem': anuncia(e.sorteio ? 'Ordem sorteada' : 'Ordem definida', e.ordem.map((i, k) => `${k + 1}º ${nome(i)}`).join('   '), null, 2.4); pintaPlacar(); break;
@@ -102,7 +102,8 @@ function acontece(e) {
     case 'bateu': if (!batidas++ && !demo) Rep.bateu(); if (batidas < 14) fx('bate', { x: e.x, z: e.z, v: e.v }); if (eu || e.a === p.vez && !p.js[p.vez].bot) Ctl.treme(60, Math.min(1, e.v / 15)); break;
     case 'parede': fx('parede', { x: e.x, z: e.z }); break;
     case 'tirou': fx('tirou', { x: b.x, z: b.z, n: e.n }); anuncia(`${sujeito(e.j, 'Você tirou', 'tirou')} ${pl(e.n, 'peteca')}!`, e.resta ? `Faltam ${e.resta}` : 'Era a última', e.j); reage(e.j, 'festa', 1.7); lance(`${nome(e.j)} tirou ${pl(e.n, 'peteca')}`, e.n > 1 || !e.resta); talvezZoa(e.j); pintaPlacar(); break;
-    case 'preso': anuncia('Ficou preso!', `${sujeito(e.j, 'Seu capitão volta', 'volta')} para a linha e perde a vez`, e.j, 1.7); reage(e.j, 'triste', 1.6); if (!demo) Som.erro(); break;
+    case 'preso': anuncia(`${sujeito(e.j, 'Você saiu', 'saiu')} do jogo!`, 'O capitão caiu no triângulo', e.j, 1.9); fx('elimina', { x: b.x, z: b.z }); reage(e.j, 'triste', 3.5); lance(`${nome(e.j)} caiu no triângulo`, true); pintaPlacar(); break;
+    case 'levouResto': anuncia(`${sujeito(e.j, 'Você ficou', 'ficou')} por último!`, `Leva ${e.n === 1 ? 'a peteca que sobrou' : `as ${e.n} petecas que sobraram`}`, e.j, 2); if (!demo) Som.FX.tirou({ n: e.n }); pintaPlacar(); break;
     case 'empurrado': reage(e.j, 'raiva', 1.4, 'Ei!'); break;
     case 'errou': if (!demo && eu) Som.erro(); anuncia('Errou!', '', e.j, .9); reage(e.j, 'triste', 1); break;
     case 'buraco': fx('buraco', { x: b.x, z: b.z }); anuncia('No buraco!', `Joga de novo. Falta${4 - e.etapa > 1 ? 'm' : ''} ${4 - e.etapa}`, e.j, 1.4); reage(e.j, 'festa', 1.2); pintaPlacar(); break;
@@ -125,12 +126,12 @@ function pegaVez(i) { girando = P.ang; if (!demo) { C.espera = true; carga0 = nu
 function talvezZoa(i) { const j = P.js[i]; if (j.bot && op.zoaBots && !demo && Math.random() < .3) j.zoaBot = 1.3 + Math.random() * .7; }
 
 // ---------- placar, rótulos e ajuda ----------
-const CORACAO = '<svg viewBox="0 0 24 24" fill="#e5392d"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg>', RAIO = '<svg viewBox="0 0 24 24" fill="#f0a81c" stroke="#7a4a00"><path d="M13 2 5 14h6l-2 8 10-13h-7z"/></svg>';
+const SACO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-2 4c5 2 7 6 7 9 0 4-3 6-9 6s-9-2-9-6c0-3 2-7 7-9z" fill="#b9683a" stroke="#5c2c12" stroke-width="1.6"/><path d="M8.5 7.5h7" stroke="#ffd452" stroke-width="2"/></svg>', CORACAO = '<svg viewBox="0 0 24 24" fill="#e5392d"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg>', RAIO = '<svg viewBox="0 0 24 24" fill="#f0a81c" stroke="#7a4a00"><path d="M13 2 5 14h6l-2 8 10-13h-7z"/></svg>';
 function pintaPlacar() {
   if (demo || !P) return; const T = { triangulo: 'Triângulo', borroca: 'Borroca', cai: 'Cai' }[P.modo], ordem = P.ordem?.length === P.js.length ? P.ordem : P.js.map(j => j.id);
-  $('placar').replaceChildren(novo('h2', T), ...ordem.map(i => { const j = P.js[i], d = novo('div', j.nome, (i === P.vez ? 'vez ' : '') + (j.vivo ? '' : 'saiu')), s = novo('span'); d.style.setProperty('--j', j.cor);
-    if (P.modo === 'borroca') { if (j.vivo) { if (j.poder) s.innerHTML = RAIO; else { for (let k = 0; k < 4; k++) s.append(novo('i', '', k < j.etapa ? 'f' : '')); if (j.vida) s.insertAdjacentHTML('beforeend', CORACAO); } } } else s.textContent = P.modo === 'cai' ? (j.vivo ? j.elim || '' : '') : j.ganhas;
-    d.append(s); return d; }));
+  $('placar').replaceChildren(novo('h2', T), novo('small', 'Petecas no bolso'), ...ordem.map(i => { const j = P.js[i], d = novo('div', '', (i === P.vez && j.vivo ? 'vez ' : '') + (j.vivo ? '' : 'saiu')), s = novo('span'); d.style.setProperty('--j', j.cor);
+    if (P.modo === 'borroca') { if (j.vivo) { if (j.poder) s.innerHTML = RAIO; else { for (let k = 0; k < 4; k++) s.append(novo('i', '', k < j.etapa ? 'f' : '')); if (j.vida) s.insertAdjacentHTML('beforeend', CORACAO); } } } else if (j.ganhas) s.append(novo('b', `+${j.ganhas}`, 'mais'));
+    const q = novo('span', '', 'bolso'); q.innerHTML = SACO; q.append(String(j.bolsa.length)); q.setAttribute('aria-label', `${pl(j.bolsa.length, 'peteca')} no bolso`); d.append(novo('em', j.nome), s, q); return d; }));
 }
 const rot = Array.from({ length: 5 }, () => { const b = novo('b'); $('rotulos').append(b); return b; });
 function pintaRotulos(l, a) {
@@ -211,7 +212,7 @@ function passoRegras(dt) {
 }
 let cantou = -9;
 export function quadroJogo(dt) {
-  relogio += dt; lePads(dt); if (!P) return;
+  relogio += dt; lePads(dt); if (!$('criar').hidden) return giraAvatar(dt); if (!P) return;
   const parado = pausado && !demo;
   if (Rep.rep) Rep.passaReplay(dt); else if (!parado) passoRegras(dt);
   if (!P) return; if (!Rep.rep) { const f = foto(); quadro = { a: f, b: f, k: 0, salto: quadro?.salto && false }; }
@@ -229,7 +230,7 @@ const tamanho = () => mundo.tamanho(innerWidth, innerHeight, dpr); addEventListe
 
 // ---------- partidas ----------
 const NOMES = ['Zeca', 'Dudu', 'Ribamar', 'Nonato', 'Bia', 'Catirina', 'Chico', 'Keké', 'Lili', 'Tonho', 'Socorro', 'Rosinha'], CAPS_ = ['sangue', 'ceu', 'mato', 'sol', 'caroco', 'siri', 'lua'];
-function fazBot(i, usados, nivel) { const r = Math.random, n = NOMES.filter(n => !usados.includes(n)), nome = n[Math.floor(r() * n.length)]; usados.push(nome); const bolsa = Array.from({ length: 6 + Math.floor(r() * 22) }, () => Cofre.COMUNS[Math.floor(r() * 6)]); if (r() < .4) bolsa[0] = Object.keys(Cofre.SACOS)[Math.floor(r() * 6)]; const menina = ['Bia', 'Catirina', 'Lili', 'Socorro', 'Rosinha'].includes(nome); return { nome, bot: true, nivel, bolsa, jogadeira: bolsa[0], capitao: null, rastro: 'nenhum', visual: { pele: Math.floor(r() * 5), cabelo: menina ? [2, 4, 5, 1][Math.floor(r() * 4)] : [0, 1, 3, 4][Math.floor(r() * 4)], cor: Math.floor(r() * 3), roupa: (i * 2 + Math.floor(r() * 2)) % 8 } }; }
+function fazBot(i, usados, nivel) { const r = Math.random, n = NOMES.filter(n => !usados.includes(n)), nome = n[Math.floor(r() * n.length)]; usados.push(nome); const bolsa = Array.from({ length: conf.bolso }, () => Cofre.COMUNS[Math.floor(r() * 6)]); if (r() < .4) bolsa[0] = Object.keys(Cofre.SACOS)[Math.floor(r() * 6)]; const menina = ['Bia', 'Catirina', 'Lili', 'Socorro', 'Rosinha'].includes(nome); return { nome, bot: true, nivel, bolsa, jogadeira: bolsa[0], capitao: null, rastro: 'nenhum', visual: { pele: Math.floor(r() * 5), cabelo: menina ? [2, 4, 5, 1][Math.floor(r() * 4)] : [0, 1, 3, 4][Math.floor(r() * 4)], cor: Math.floor(r() * 3), roupa: (i * 2 + Math.floor(r() * 2)) % 8 } }; }
 const deSave = (d, s) => ({ nome: d.nome, bot: false, bolsa: Save.paraLista(d.petecas), jogadeira: d.jogadeira, capitao: d.capitao, rastro: d.rastro, visual: d.visual, disp: 'todos', save: s });
 function distribui(js) { const usados = js.filter(j => j.capitao).map(j => j.capitao); js.forEach((j, i) => { j.cor = CORES_J[i]; if (!j.capitao) { j.capitao = CAPS_.find(c => !usados.includes(c)); usados.push(j.capitao); } }); return js; }
 function comecaDemo() {
@@ -241,19 +242,21 @@ async function comecaPartida() {
   conf.lugares.forEach((l, i) => { if (l === 'vazio') return; let j;
     if (l === 'eu') j = deSave(S.d, S); else if (l === 'visita') { const n = Save.NOVO(); j = { ...deSave({ ...n, nome: 'Visita ' + (i + 1), visual: { pele: (i * 2) % 6, cabelo: i, cor: 0, roupa: i + 2 }, capitao: ['sangue', 'ceu', 'mato'][i - 1] }), save: null }; }
     else if (l.startsWith('vaga')) { const s = Save.abreSave(+l[4]); if (!s) return; j = deSave(s.d, s); j.outro = true; } else j = fazBot(i, usados, conf.nivel);
-    if (!j.bolsa.length) { j.bolsa = Array(5).fill('verde'); j.jogadeira = 'verde'; ganhou5.push(j.nome); } if (!j.bolsa.includes(j.jogadeira)) j.jogadeira = j.bolsa[0]; j.tinha = j.bolsa.length; js.push(j); });
+    if (!j.bolsa.length) { j.bolsa = Array(5).fill('verde'); j.jogadeira = 'verde'; ganhou5.push(j.nome); } if (!j.bolsa.includes(j.jogadeira)) j.jogadeira = j.bolsa[0]; if (!j.bot) { // só o combinado vai para o bolso; o resto da coleção fica em casa
+      const l = [...j.bolsa]; for (let k = l.length - 1; k > 0; k--) { const q = Math.floor(Math.random() * (k + 1)); [l[k], l[q]] = [l[q], l[k]]; } l.unshift(l.splice(l.indexOf(j.jogadeira), 1)[0]); j.bolsa = l.slice(0, conf.bolso); j.casa = l.slice(conf.bolso); }
+    j.tinha = j.bolsa.length; js.push(j); });
   distribui(js); let p;
   await carregando({ triangulo: 'Riscando o triângulo...', borroca: 'Cavando os buracos...', cai: 'Chamando a turma...' }[conf.modo], [() => { p = new Partida(conf.modo, js, { ganhaAcertada: conf.premio }, Math.floor(Math.random() * 1e9)); P = p; demo = null; pausado = true; Rep.zeraReplay(); monta(p); iniciaMeninos(p); }, () => mundo.r.compile(mundo.cena, mundo.cam), () => { saltoCam = true; const f = foto(); mundo.desenhaFoto(f, f, 0, true, 0); poeCamera(0); mundo.render(0); }], 1300);
   P = p; demo = null; pausado = false; acabou = 0; pedeReplay = null; ultimaPessoa = 0; inicioP = Date.now(); Ctl.limpaTudo(); C.espera = true; $('hud').hidden = false; $('aviso').classList.add('nada'); document.activeElement?.blur(); saltoCam = true; pintaPlacar(); pintaAjuda();
   if (ganhou5.length) aviso(`${ganhou5.join(' e ')} estava sem peteca e ganhou 5 para recomeçar.`);
 }
-function salvaBolsas(fim) { for (const j of P.js) if (j.save) { const d = j.save.d; d.petecas = Save.deLista(j.bolsa); if (!d.petecas[d.jogadeira]) d.jogadeira = Object.keys(d.petecas)[0] || 'verde'; d.tempo += (Date.now() - inicioP) / 1000; if (fim) { d.partidas++; if (P.vencedores.length === 1 && P.vencedores[0] === j.id) d.vitorias++; } j.save.mudou(); j.save.guarda(); } }
+function salvaBolsas(fim) { for (const j of P.js) if (j.save) { const d = j.save.d; d.petecas = Save.deLista([...j.bolsa, ...(j.casa || [])]); if (!d.petecas[d.jogadeira]) d.jogadeira = Object.keys(d.petecas)[0] || 'verde'; d.tempo += (Date.now() - inicioP) / 1000; if (fim) { d.partidas++; if (P.vencedores.length === 1 && P.vencedores[0] === j.id) d.vitorias++; } j.save.mudou(); j.save.guarda(); } }
 function mostraFim() {
   const gente = P.js.filter(j => !j.bot), venceu = gente.some(j => P.vencedores.includes(j.id)); salvaBolsas(true);
   const pontos = Math.max(...gente.map(j => Cofre.rende(j.ganhas * (P.modo === 'triangulo' ? 4 : 9), P.vencedores.includes(j.id), conf.nivel))) + 5 * (gente.length - 1); Cofre.ganha(pontos);
   venceu ? Som.vitoria() : Som.derrota(); derrotas = venceu ? 0 : derrotas + 1;
   const v = P.vencedores; $('fimT').textContent = v.length > 1 ? 'Empate!' : gente.length === 1 && venceu ? 'Você ganhou!' : `${nome(v[0])} ganhou!`;
-  $('fimLista').replaceChildren(...P.colocacao.map((i, k) => { const j = P.js[i], d = novo('div'), n = novo('span', j.nome); d.style.setProperty('--j', j.cor); if (j.bot) n.append(novo('small', ' bot')); const dif = j.bolsa.length - j.tinha; d.append(novo('span', `${v.includes(i) ? 1 : k + 1}º`), n, novo('span', `${dif > 0 ? '+' : ''}${dif} ${Math.abs(dif) === 1 ? 'peteca' : 'petecas'}`)); return d; }));
+  $('fimLista').replaceChildren(...P.colocacao.map((i, k) => { const j = P.js[i], d = novo('div'), n = novo('span', j.nome); d.style.setProperty('--j', j.cor); if (j.bot) n.append(novo('small', ' bot')); const dif = j.bolsa.length - j.tinha; d.append(novo('span', `${v.includes(i) ? 1 : k + 1}º`), n, novo('span', `${dif > 0 ? '+' : ''}${dif} (${j.bolsa.length} no bolso)`)); return d; }));
   $('fimMoedas').className = 'moeda'; $('fimMoedas').textContent = `+${pontos} tampinhas (agora ${Cofre.saldo()})`; $('fFacil').hidden = !(derrotas >= 3 && conf.nivel !== 'facil'); $('fRever').disabled = !Rep.lances.length; $('ajuda').hidden = true; $('toque').hidden = true; abre('fim');
 }
 function paraMenu() { if (ligada()) soltaPessoas(); demo = true; Rep.fechaReplay(); pilha.length = 0; for (const e of $$('.tela, .painel')) e.hidden = true; $('hud').hidden = true; comecaDemo(); menu(); }
@@ -283,11 +286,12 @@ function pausa(msg = '') { if (!ligada() || pausado || P.fase === 'fim' || !$('c
 function continua() { while (pilha.length) $(pilha.pop().id).hidden = true; $('topo').hidden = false; pausado = false; Ctl.limpaTudo(); C.espera = true; document.activeElement?.blur(); if (P.fase === 'aposta' && !P.js[P.vez].bot && !P.depois) abreAposta(P.vez); pintaAjuda(); }
 $('pContinua').onclick = continua; $('bPausa').onclick = () => pausa(); $('bCam').onclick = () => { pausa(); if (pausado) abre('camera'); };
 $('pSai').onclick = () => pergunta('Sair da partida?', avisoSair() + ' Suas tampinhas continuam guardadas.', 'Continuar jogando', 'Sair para o menu', () => { salvaBolsas(false); paraMenu(); });
+$('pDeNovo').onclick = () => pergunta('Recomeçar a partida?', 'Começa do zero, com os mesmos jogadores. As petecas voltam para o bolso de cada um.', 'Continuar jogando', 'Recomeçar', () => comecaPartida());
 const avisoSair = () => 'A partida atual será perdida.' + (P.modo === 'triangulo' && P.aposta ? ' As petecas que você apostou ficam no triângulo.' : '');
 function pergunta(t, p, nao, sim, faz, aoNao) { $('pgT').textContent = t; $('pgP').textContent = p; $('pgNao').textContent = nao; $('pgSim').textContent = sim; const foco = document.activeElement; $('pergunta').hidden = false; const fecha = f => { $('pergunta').hidden = true; f?.(); if (foco?.isConnected) foca(foco); }; $('pgNao').onclick = () => fecha(aoNao); $('pgSim').onclick = () => fecha(faz); $('pgNao').focus({ preventScroll: true }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); });
 
-function abreAposta(i) { const j = P.js[i], menor = Math.min(...P.js.map(q => q.bolsa.length)); $('apostaT').textContent = soEu() ? 'Você foi sorteado!' : `${j.nome} foi sorteado!`; $('apostaN').replaceChildren(...[1, 2, 3, 4, 5].map(n => { const b = botao(String(n), () => { esconde('aposta'); P.escolhe(n); }); b.disabled = n > j.bolsa.length; b.style.opacity = b.disabled ? .4 : 1; return b; })); const m = P.js.find(q => q.bolsa.length === menor); $('apostaP').textContent = `Você tem ${pl(j.bolsa.length, 'peteca')}. ${menor < 5 ? `${m.nome} só tem ${menor}: se passar disso, vale o que ele tem.` : 'Se alguém tiver menos do que o escolhido, é ele quem dita.'}`; abre('aposta'); }
+function abreAposta(i) { const j = P.js[i], menor = Math.min(...P.js.map(q => q.bolsa.length)); $('apostaT').textContent = soEu() ? 'Você foi sorteado!' : `${j.nome} foi sorteado!`; $('apostaN').replaceChildren(...[1, 2, 3, 4, 5].map(n => { const b = botao(String(n), () => { esconde('aposta'); P.escolhe(n); }); b.disabled = n > j.bolsa.length; b.style.opacity = b.disabled ? .4 : 1; return b; })); const m = P.js.find(q => q.bolsa.length === menor); $('apostaP').textContent = `Você tem ${pl(j.bolsa.length, 'peteca')} no bolso. ${menor < 5 ? `${m.nome} só tem ${menor}: se passar disso, vale o que ele tem.` : 'Se alguém tiver menos do que o escolhido, é ele quem dita.'}`; abre('aposta'); }
 $('fDeNovo').onclick = () => comecaPartida(); $('fFacil').onclick = () => { conf.nivel = 'facil'; guardaConf(); derrotas = 0; comecaPartida(); }; $('fMenu').onclick = paraMenu; $('fLoja').onclick = () => abre('loja', $('fLoja')); $('fRever').onclick = () => reve(Rep.lances.at(-1), 'fim');
 
 // --- vagas e criação ---
@@ -302,8 +306,29 @@ function pintaVagas() {
     else if (v.estado === 'nova') f.append(novo('b', 'Atualize a página'), novo('p', 'Atualize a página para usar este personagem.')); else f.append(novo('b', `Vaga ${v.vaga}`), novo('p', v.estado === 'estragada' ? 'Este salvamento estragou e não abriu.' : 'Vazia'), botao('Novo personagem', () => abreCriar(v.vaga), 'forte')); return f; }));
 }
 let criando = null;
+// o boneco da criação, em um desenho só dele: gira sozinho ou com o dedo, o mouse e os botões
+const avatar = { r: null, cena: null, cam: null, m: null, g: .4, t: 0, auto: !calmo, segura: 0, vai: null, x: null };
+function vesteAvatar(v) {
+  const A = avatar, c = $('criarFoto');
+  if (!A.r) {
+    A.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); A.cena = new THREE.Scene(); A.cam = new THREE.PerspectiveCamera(28, .8, .1, 60); A.cam.position.set(0, 4.6, 16.6); A.cam.lookAt(0, 3.05, 0);
+    const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(-4, 7, 8); const l2 = new THREE.DirectionalLight('#ffd9a8', 1.2); l2.position.set(6, 4, -7); const chao = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, .3, 48), new THREE.MeshStandardMaterial({ color: '#b9683a', roughness: 1 })); chao.position.y = -.2; A.cena.add(new THREE.HemisphereLight('#fff', '#c79a78', 1.9), l, l2, chao);
+  }
+  if (A.m) { A.cena.remove(A.m); A.m.traverse(o => o.material?.dispose()); } A.m = fazMenino(v); A.cena.add(A.m);
+}
+function giraAvatar(dt) {
+  const A = avatar, c = $('criarFoto'), l = c.clientWidth, a = c.clientHeight; if (!A.m || !l || !a) return; A.t += dt;
+  if (A.segura) { A.g += A.segura * 2.4 * dt; A.vai = null; } else if (A.x === null && A.auto) A.g += .8 * dt; else if (A.vai !== null) { const d = Math.atan2(Math.sin(A.vai - A.g), Math.cos(A.vai - A.g)); A.g += d * Math.min(1, dt * 6); if (Math.abs(d) < .01) A.vai = null; }
+  const d = Math.min(2, devicePixelRatio || 1); if (A.l !== l || A.a !== a) { A.l = l; A.a = a; A.r.setPixelRatio(d); A.r.setSize(l, a, false); A.cam.aspect = l / a; A.cam.updateProjectionMatrix(); }
+  A.m.rotation.y = A.g; A.m.userData.pose('pe', A.t); A.r.render(A.cena, A.cam);
+}
+const pintaGira = () => { $('gAuto').textContent = avatar.auto ? 'Parar de girar' : 'Girar sozinho'; $('gAuto').setAttribute('aria-pressed', avatar.auto); };
+$('gAuto').onclick = () => { avatar.auto = !avatar.auto; avatar.vai = null; pintaGira(); }; pintaGira();
+const paraGiro = () => { avatar.auto = false; avatar.vai = null; pintaGira(); };
+for (const [id, s] of [['gEsq', -1], ['gDir', 1]]) { const b = $(id); b.onpointerdown = e => { b.setPointerCapture?.(e.pointerId); paraGiro(); avatar.segura = s; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { avatar.segura = 0; }; b.onclick = e => { if (e.detail === 0) { paraGiro(); avatar.vai = avatar.g + s * .8; } }; b.oncontextmenu = e => e.preventDefault(); } // detail 0: teclado ou controle
+{ const c = $('criarFoto'); c.onpointerdown = e => { c.setPointerCapture?.(e.pointerId); paraGiro(); avatar.x = e.clientX; }; c.onpointermove = e => { if (avatar.x !== null) { avatar.g += (e.clientX - avatar.x) * .014; avatar.x = e.clientX; } }; c.onpointerup = c.onpointercancel = c.onlostpointercapture = () => { avatar.x = null; }; }
 function abreCriar(vaga, depois, d) { const r = n => Math.floor(Math.random() * n); criando = { vaga, depois, edita: !!d, v: d ? { ...d.visual } : { pele: 1 + r(4), cabelo: r(6), cor: 0, roupa: r(8) } }; $('criarT').textContent = d ? 'Mudar o visual' : 'Novo personagem'; $('criarNome').value = d ? d.nome : ''; $('criarNome').placeholder = 'Seu nome'; pintaCriar(); abre('criar'); }
-function pintaCriar() { const v = criando.v; $('criarFoto').src = retMenino(v); const linha = (t, k, l, cor) => { const f = novo('fieldset', '', 'escolhas'); f.append(novo('legend', t), ...l.map((x, i) => { const b = botao(cor ? '' : x, () => { v[k] = i; pintaCriar(); $('criarOp').querySelector(`[data-k="${k}${i}"]`)?.focus(); }, cor ? 'cor' : ''); b.dataset.k = k + i; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', v[k] === i); if (cor) { b.style.setProperty('--c', x); b.setAttribute('aria-label', `${t} ${i + 1}`); } return b; })); return f; };
+function pintaCriar() { const v = criando.v; vesteAvatar(v); const linha = (t, k, l, cor) => { const f = novo('fieldset', '', 'escolhas'); f.append(novo('legend', t), ...l.map((x, i) => { const b = botao(cor ? '' : x, () => { v[k] = i; pintaCriar(); if (!avatar.auto && (k === 'cabelo' || k === 'cor')) avatar.vai = i === 2 && k === 'cabelo' || k === 'cor' && v.cabelo === 2 ? 2.3 : .5; $('criarOp').querySelector(`[data-k="${k}${i}"]`)?.focus(); }, cor ? 'cor' : ''); b.dataset.k = k + i; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', v[k] === i); if (cor) { b.style.setProperty('--c', x); b.setAttribute('aria-label', `${t} ${i + 1}`); } return b; })); return f; };
   $('criarOp').replaceChildren(linha('Pele', 'pele', Save.PELES, true), linha('Cabelo', 'cabelo', ['Curto', 'Black', 'Rabo de cavalo', 'Boné', 'Cacheado', 'Tranças']), linha('Cor do cabelo', 'cor', Save.CORES_CABELO, true), linha('Camisa', 'roupa', Save.ROUPAS, true)); }
 $('criarOk').onclick = () => { const c = criando; if (!usaVaga(c.vaga)) return; S.d.nome = Save.texto($('criarNome').value, 12, c.edita ? S.d.nome : 'Tito'); S.d.visual = c.v; S.mudou(); S.guarda(); volta(); if (c.depois) c.depois(); };
 let cod = null;
@@ -318,6 +343,8 @@ function pintaAjustes() {
   const vs = Save.vagas().filter(v => v.d && v.vaga !== S.vaga); conf.lugares = conf.lugares.map(l => l.startsWith('vaga') && !vs.some(v => 'vaga' + v.vaga === l) ? 'visita' : l);
   $('lugares').replaceChildren(...conf.lugares.map((l, i) => { const tx = l === 'eu' ? [S.d.nome, 'Você'] : l === 'bot' ? ['Bot', 'Joga sozinho'] : l === 'visita' ? ['Visita', 'Amigo, sem salvar'] : l === 'vazio' ? ['Ninguém', 'Lugar vazio'] : [vs.find(v => 'vaga' + v.vaga === l).d.nome, 'Personagem salvo'];
     const b = botao('', () => { if (!i) return aviso('Para trocar, use Personagem no menu.'); const o = ['bot', 'visita', ...vs.map(v => 'vaga' + v.vaga).filter(v => !conf.lugares.includes(v) || v === l), 'vazio']; let n = o[(o.indexOf(l) + 1) % o.length]; if (n === 'vazio' && conf.lugares.filter(x => x !== 'vazio').length <= 2) { n = 'bot'; aviso('Precisa de pelo menos 2 jogadores.'); } conf.lugares[i] = n; pintaAjustes(); $('lugares').children[i].focus(); }); b.style.setProperty('--j', CORES_J[i]); const s = novo('span'); s.append(tx[0], novo('small', tx[1])); b.append(s); if (l === 'vazio') b.style.opacity = .75; return b; }));
+  $('bolso').replaceChildren(...BOLSOS.map(n => { const b = botao(String(n), () => { conf.bolso = n; pintaAjustes(); $('bolso').querySelector('[aria-checked=true]').focus(); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', conf.bolso === n); return b; }));
+  const tot = Save.conta(S.d.petecas); $('bolsoTxt').textContent = `Todos começam com ${conf.bolso}. ` + (tot > conf.bolso ? `As outras ${tot - conf.bolso} da sua coleção ficam em casa, seguras.` : tot < conf.bolso ? `Você só tem ${tot}, então começa com ${tot || 5}.` : 'É a sua coleção inteira.');
   $('nivel').replaceChildren(...Object.entries(NIVEIS).map(([k, n]) => { const b = botao(n.nome, () => { conf.nivel = k; pintaAjustes(); $('nivel').querySelector('[aria-checked=true]').focus(); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', conf.nivel === k); return b; }));
   $('opPremio').hidden = conf.modo === 'triangulo'; $('premio').textContent = conf.premio ? 'Ligado' : 'Desligado'; $('premio').setAttribute('aria-pressed', conf.premio); $('premioTxt').textContent = conf.premio ? `Quem tira alguém ganha a peteca que acertou. Você joga com: ${Cofre.TIPOS[S.d.jogadeira].nome}.` : 'Quem tira alguém ganha uma peteca qualquer do bolso dele.'; guardaConf();
 }

@@ -8,6 +8,7 @@ export const V_MIN = 2.2, V_MAX = 21;
 export const BURACO = { r: 0.55, fundo: 0.27 };
 export const LINHA_Z = 0;
 export const TRI = (() => { const c = 9.5, s = 3.7, h = s * Math.sqrt(3) / 2; return [{ x: -s / 2, z: c - h / 3 }, { x: s / 2, z: c - h / 3 }, { x: 0, z: c + 2 * h / 3 }]; })();
+export const FRENTE_Z = TRI[0].z - .9; // na frente do triângulo, do lado da linha: é daqui que se joga pela ordem
 export const TRI_C = { x: 0, z: 9.5 };
 export const BURACOS = [{ x: 0, z: 14 }, { x: 0, z: 7 }, { x: 0, z: 0 }]; // 0 = saída
 export const CAMINHO = [1, 2, 1, 0]; // meio, outra ponta, meio, saída
@@ -39,9 +40,9 @@ export function distTri(p) {
 }
 
 export const NIVEIS = {
-  facil: { nome: 'Fácil', ang: 5.2, forca: .17, pensa: 1.5, ousa: .55 },
-  medio: { nome: 'Médio', ang: 2.9, forca: .10, pensa: 1.2, ousa: .75 },
-  dificil: { nome: 'Difícil', ang: 1.55, forca: .055, pensa: .95, ousa: .95 },
+  facil: { nome: 'Fácil', ang: 5.2, forca: .17, pensa: 1.5, ousa: .55, pesa: 1, cuida: 1, medo: 0 },
+  medio: { nome: 'Médio', ang: 2.9, forca: .10, pensa: 1.2, ousa: .75, pesa: 5, cuida: 2, medo: 3 },
+  dificil: { nome: 'Difícil', ang: 1.0, forca: .035, pensa: .95, ousa: .95, pesa: 24, cuida: 4, medo: 7 },
 };
 
 /* jogadores: [{ nome, bot, nivel, bolsa: ['verde', ...] (petecas comuns), jogadeira: 'verde' }]
@@ -52,7 +53,7 @@ export class Partida {
     this.js = jogadores.map((j, id) => ({ ...j, id, bolsa: [...j.bolsa], ganhas: 0, elim: 0, vivo: true, jogou: false, vida: 0, etapa: 0, poder: false, fora: false, raiva: 0, zoa: 0, perdeu: 0, apostou: 0,
       jeito: .85 + this.rnd() * .3 }));
     // cada pessoa tem a sua bola principal: bolas[id]. As petecas do triângulo vêm depois
-    this.bolas = this.js.map(j => this.nova(j.id, modo === 'triangulo' ? R_CAP : R, modo === 'triangulo' ? 1.35 : 1));
+    this.bolas = this.js.map(j => this.nova(j.id, modo === 'triangulo' ? R_CAP : R, modo === 'triangulo' ? 1.8 : 1));
     this.eventos = []; this.t = 0; this.rolando = false; this.espera = 0; this.depois = null;
     this.rodada = 1; this.jogadas = 0; this.fila = []; this.vez = null; this.fase = ''; this.ang = 0; this.colocacao = [];
     this.circulo = null; this.proximo = null;
@@ -111,7 +112,7 @@ export class Partida {
   proximoOrdem() {
     if (!this.fila.length) return this.julgaOrdem();
     const id = this.fila.shift(), b = this.bolas[id];
-    this.vez = id; Object.assign(b, { x: 0, vx: 0, vz: 0, y: 0, z: this.modo === 'triangulo' ? 13.5 : BURACOS[2].z + BURACO.r + .4, solida: false, mostra: true });
+    this.vez = id; Object.assign(b, { x: 0, vx: 0, vz: 0, y: 0, z: this.modo === 'triangulo' ? FRENTE_Z : BURACOS[2].z + BURACO.r + .4, solida: false, mostra: true });
     this.ang = this.modo === 'triangulo' ? Math.PI : 0;
     this.pensa = null; this.ev('vezOrdem', { j: id, desempate: this.desempate });
   }
@@ -246,9 +247,15 @@ export class Partida {
     for (const o of this.js) if (o.id !== j.id && this.bolas[o.id].solida && distTri(this.bolas[o.id]) < 0) { const c = this.bolas[o.id]; c.volta = true; c.solida = false; c.mostra = false; this.ev('empurrado', { j: o.id }); }
     const preso = distTri(b) < 0, resta = this.bolas.filter(o => o.dono < 0 && o.solida).length;
     if (n) this.ev('tirou', { j: j.id, n, resta });
+    if (preso) { // o capitão parou dentro: sai do jogo na hora, mas fica com o que já tirou
+      j.vivo = false; b.solida = false; this.colocacao.unshift(j.id); this.ev('preso', { j: j.id });
+      if (this.vivos.length === 1) { // sobrou um: leva o que ficou no triângulo
+        const u = this.vivos[0]; let m = 0; for (const o of this.bolas) if (o.dono < 0 && o.solida) { o.solida = false; u.bolsa.push(o.tipo); u.ganhas++; m++; }
+        return this.depoisDe(1.9, () => { if (m) this.ev('levouResto', { j: u.id, n: m }); this.acaba(); });
+      }
+    }
     if (!resta) return this.depoisDe(1.4, () => this.acaba());
-    if (preso) { b.volta = true; b.solida = false; this.ev('preso', { j: j.id }); }
-    else if (!n) this.ev('errou', { j: j.id });
+    if (!n && !preso) this.ev('errou', { j: j.id });
     this.depoisDe(n || preso ? 1.7 : 1, () => {
       for (const o of this.bolas) if (o.dono < 0 && !o.solida) o.mostra = false;
       if (preso) b.mostra = false;
@@ -313,7 +320,7 @@ export class Partida {
   }
   acaba() {
     this.fase = 'fim';
-    if (this.modo === 'triangulo') { const l = [...this.js].sort((a, b) => b.ganhas - a.ganhas); this.colocacao = l.map(j => j.id); this.vencedores = l.filter(j => j.ganhas === l[0].ganhas).map(j => j.id); }
+    if (this.modo === 'triangulo') { const l = this.vivos.sort((a, b) => b.ganhas - a.ganhas); this.colocacao = [...l.map(j => j.id), ...this.colocacao]; this.vencedores = l.filter(j => j.ganhas === l[0].ganhas).map(j => j.id); }
     else { this.vencedores = [this.vivos[0].id]; this.colocacao.unshift(this.vivos[0].id); }
     this.ev('fim', { vencedores: this.vencedores });
   }
@@ -325,9 +332,10 @@ export class Partida {
     if (this.pensa == null) {
       const m = this.botMira(n), erro = (j.raiva > 0 ? 1.6 : 1) * j.jeito;
       this.pensa = this.demora = n.pensa * (.8 + this.rnd() * .6);
-      this.plano = { de: this.ang + (this.rnd() - .5) * .5, ang: m.ang, v: m.v, ea: normal(this.rnd) * n.ang * Math.PI / 180 * erro, ev: normal(this.rnd) * n.forca * erro, raiva: j.raiva > 0 };
+      this.plano = { de: this.ang + (this.rnd() - .5) * .5, ang: m.ang, v: m.v, busca: m.busca, ea: normal(this.rnd) * n.ang * Math.PI / 180 * erro, ev: normal(this.rnd) * n.forca * erro, raiva: j.raiva > 0 };
     }
     if (j.raiva > 0 && !this.plano.raiva) { this.plano.raiva = true; this.plano.ea *= 1.6; this.plano.ev *= 1.6; }
+    if (this.plano.busca && !this.plano.busca(this.plano)) this.plano.busca = null;
     this.pensa -= dt;
     const k = Math.min(1, (1 - this.pensa / this.demora) * 1.5), s = k * k * (3 - 2 * k), p = this.plano, fim = p.ang + p.ea;
     this.ang = p.de + Math.atan2(Math.sin(fim - p.de), Math.cos(fim - p.de)) * s;
@@ -337,6 +345,12 @@ export class Partida {
   livre(de, ate, r = R) { // nada no meio do caminho?
     const dx = ate.x - de.x, dz = ate.z - de.z, d = Math.hypot(dx, dz) || 1;
     return !this.bolas.some(o => { if (!o.solida || o === de || o === ate) return false; const t = ((o.x - de.x) * dx + (o.z - de.z) * dz) / d; return t > 0 && t < d && Math.abs((o.x - de.x) * dz - (o.z - de.z) * dx) / d < o.r + r; });
+  }
+  // imagina a jogada: quantas petecas saem e se o capitão para dentro. Os bots pensam nisso, como a pessoa pensa
+  imagina(ang, v) {
+    const real = [this.bolas, this.eventos, this.toques], b0 = this.vez; this.bolas = real[0].map(b => ({ ...b })); this.eventos = []; this.toques = new Set();
+    const b = this.bolas[b0]; b.vx = Math.sin(ang) * v; b.vz = Math.cos(ang) * v; b.solida = true; let k = 0; while (this.fisica(1 / 60) && k++ < 500);
+    const r = { n: this.bolas.filter(o => o.dono < 0 && o.solida && distTri(o) > o.r).length, folga: distTri(b) }; [this.bolas, this.eventos, this.toques] = real; return r;
   }
   botMira(n) {
     const b = this.bola, j = this.j, para = p => Math.atan2(p.x - b.x, p.z - b.z);
@@ -350,7 +364,13 @@ export class Partida {
         const a = para(o), d = LONGE(o, b); let sai = 0; while (sai < 5 && distTri({ x: o.x + Math.sin(a) * sai, z: o.z + Math.cos(a) * sai }) <= R) sai += .15;
         const s = -sai * 1.1 - d * .15 - (this.livre(b, o, R_CAP) ? 0 : 3) + this.rnd() * (1.5 - n.ousa); if (s > nota) { nota = s; m = { o, a, d, sai }; }
       }
-      return { ang: m.a, v: Math.min(V_MAX, velChegando(m.d, velPara(m.sai + 1.2) / 1.05) + 1.5) };
+      const plano = { ang: m.a, v: Math.min(V_MAX, velChegando(m.d, velPara(m.sai + 1.2) / 1.05) + 1.5) }; let nm = -Infinity, i = 0;
+      plano.busca = alvo => { // uma ideia por passo, para não engasgar o celular
+        const l = this.bolas.filter(o => o.dono < 0 && o.solida), o = l[Math.floor(this.rnd() * l.length)], p = i ? { ang: para(o) + (this.rnd() - .5) * .3 / Math.max(1, LONGE(o, b)), v: 9 + this.rnd() * (V_MAX - 9) } : { ang: plano.ang0, v: plano.v0 }; let s = 0;
+        for (let k = 0; k < n.cuida; k++) { const e = k ? n.ang * Math.PI / 180 : 0, r = this.imagina(p.ang + normal(this.rnd) * e, p.v * (1 + (k ? normal(this.rnd) * n.forca : 0))); s += (Math.min(r.n, 4) * 1.6 + (r.folga < 0 ? -n.medo : r.n ? 1 : 0)) / n.cuida; }
+        if (s > nm) { nm = s; alvo.ang = p.ang; alvo.v = p.v; } return ++i < n.pesa;
+      };
+      plano.ang0 = plano.ang; plano.v0 = plano.v; return plano;
     }
     if (this.modo === 'borroca' && !j.poder) {
       const h = BURACOS[CAMINHO[j.etapa]], d = LONGE(b, h), dentro = BURACOS.some(q => LONGE(q, b) < BURACO.r) ? BURACO.r + R : 0;
