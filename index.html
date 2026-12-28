@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Peteca</title>
+<meta name="claude:search" content="Jogo 3D de peteca, a bolinha de gude de São Luís do Maranhão, em uma rua de terra com casario de azulejos. Tem os modos Triângulo, Borroca e Cai, contra bots ou revezando com amigos na mesma tela, com loja de tampinhas, coleção de petecas e replay. Também chamado de bola de gude, biloca ou marbles.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>
+(() => { let t = null; try { t = localStorage.getItem('peteca-tema'); } catch {}
+  if (t !== 'claro' && t !== 'escuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+  document.documentElement.dataset.tema = t; })();
+</script>
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<canvas id="tela" aria-label="Partida de peteca"></canvas>
+
+<div id="hud" hidden>
+  <div id="placar"></div>
+  <div id="topo"><button type="button" id="bCam" tabindex="-1" aria-label="Câmera"><svg viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button type="button" id="bPausa" tabindex="-1" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><span data-tito="desenho"></span></div>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <div id="rotulos"></div>
+  <div id="forca" hidden><i></i><span>Força</span></div>
+  <div id="ajuda" hidden></div>
+  <div id="toque" hidden><div><button type="button" id="tEsq" aria-label="Virar para a esquerda">◀</button><button type="button" id="tDir" aria-label="Virar para a direita">▶</button></div><p id="tDica">Puxe para trás e solte</p><button type="button" id="tZoa">Zoar</button></div>
+</div>
+<div id="selo" hidden><b>Replay</b><span>Aperte qualquer botão para pular</span></div>
+<div id="salvo" role="status"></div>
+
+<main id="menu" class="cheia" hidden>
+  <h1>Peteca</h1>
+  <p class="sub">A bolinha de gude de São Luís</p>
+  <nav>
+    <button type="button" class="forte" id="mJogar"><b>Offline</b><small id="mQuem">Jogar</small></button>
+    <button type="button" id="mOnline" aria-disabled="true"><b>Online</b><small>Em breve</small></button>
+    <div class="par"><button type="button" data-vai="vagas">Personagem</button><button type="button" data-vai="loja">Loja <span class="moeda"></span></button></div>
+    <div class="par"><button type="button" data-vai="como">Como se joga</button><button type="button" data-vai="opcoes">Opções</button></div>
+    <div class="par"><button type="button" data-vai="som">Som</button><button type="button" data-vai="replays">Meus replays</button></div>
+    <div class="par"><button type="button" class="tema"></button><button type="button" class="tito grande">Mais jogos no Tito Games</button></div>
+  </nav>
+  <p class="versao">Peteca v0.1.0</p>
+</main>
+
+<section class="tela" id="vagas" hidden><header><button type="button" class="volta">Voltar</button><h2>Escolha o personagem</h2></header><div class="corpo"><div id="listaVagas"></div><div class="linha"><button type="button" id="trazer">Trazer personagem</button></div><p class="nota">Fica só neste navegador. Limpar os dados do navegador apaga.</p></div></section>
+<section class="tela" id="criar" hidden><header><button type="button" class="volta">Voltar</button><h2 id="criarT">Novo personagem</h2></header><div class="corpo duas"><img id="criarFoto" alt="Seu personagem"><div><label for="criarNome">Nome</label><input id="criarNome" maxlength="12" autocomplete="off"><div id="criarOp"></div><button type="button" class="forte" id="criarOk">Pronto</button></div></div></section>
+<section class="tela" id="codigo" hidden><header><button type="button" class="volta">Voltar</button><h2 id="codigoT"></h2></header><div class="corpo"><p id="codigoP"></p><textarea id="codigoTxt" rows="6" aria-label="Código do personagem" spellcheck="false"></textarea><p id="codigoMsg" role="status"></p><div class="linha"><button type="button" class="forte" id="codigoOk"></button><button type="button" id="codigoArq">Baixar em arquivo</button></div></div></section>
+<section class="tela" id="ajustes" hidden><header><button type="button" class="volta">Voltar</button><h2>Jogo offline</h2></header><div class="corpo">
+  <h3>Modo</h3><div id="modos" role="radiogroup" aria-label="Modo"></div>
+  <h3>Quem joga</h3><div id="lugares"></div>
+  <h3>Dificuldade dos bots</h3><div id="nivel" class="escolhas" role="radiogroup" aria-label="Dificuldade"></div>
+  <div id="opPremio"><h3>Ganhar a peteca acertada</h3><div class="linha"><button type="button" id="premio"></button><p id="premioTxt"></p></div></div>
+  </div><footer><button type="button" class="forte" id="comecar">Começar</button></footer></section>
+<section class="tela" id="loja" hidden><header><button type="button" class="volta">Voltar</button><h2>Loja</h2><span class="moeda grande"></span></header><div class="corpo"><div id="abas" class="escolhas" role="tablist"></div><p id="lojaMsg" role="status"></p><div id="itens"></div><p class="nota">As tampinhas são só do jogo e se ganham jogando. Limpar os dados do navegador apaga.</p></div></section>
+<section class="tela" id="como" hidden><header><button type="button" class="volta">Voltar</button><h2>Como se joga</h2></header><div class="corpo texto">
+  <h3>Triângulo</h3><p>Todos põem a mesma quantidade de petecas no triângulo. Se alguém tiver menos, é ele quem dita quantas vão. Para saber a ordem, cada um joga o capitão perto da linha: parar antes dela vale mais do que passar.</p><p>Depois, de trás da linha, jogue o capitão para tirar petecas. Só vale se a peteca sair toda. Tirou, é sua, e você joga de novo. Se o capitão ficar preso dentro, volta para a linha e perde a vez.</p>
+  <h3>Borroca</h3><p>São três buracos. Quem jogar mais perto do buraco mais longe começa, e é dele que todos saem. O caminho é: meio, outra ponta, meio e de volta à saída. Acertou o buraco, joga de novo.</p><p>Acertar um adversário dá uma vida, que deixa jogar de novo quando errar. Só dá para ter uma por vez. Quem fecha o caminho perde a vida e ganha o poder de tirar os outros do jogo. Ganha quem ficar por último.</p>
+  <h3>Cai</h3><p>Todos contra todos. Um acerto já elimina, e quem acertou joga de novo. O círculo vermelho fecha a cada rodada: quem ficar fora tem uma jogada para voltar.</p>
+  <h3>Botões</h3><div id="tabelaBotoes"></div></div></section>
+<section class="tela" id="opcoes" hidden><header><button type="button" class="volta">Voltar</button><h2>Opções</h2></header><div class="corpo coluna"><button type="button" class="tema"></button><button type="button" id="oReplay"></button><button type="button" id="oZoa"></button><button type="button" class="ajudar"></button><button type="button" data-vai="som">Som</button><button type="button" data-vai="controles">Teclado e controle</button></div></section>
+<section class="tela" id="replays" hidden><header><button type="button" class="volta">Voltar</button><h2>Meus replays</h2></header><div class="corpo"><div id="listaReplays"></div></div></section>
+
+<section class="painel" id="som" hidden><h2>Som</h2><div id="somLinhas"></div><fieldset class="escolhas" id="somMusica"><legend>Música da partida</legend></fieldset><button type="button" id="somDois"></button><button type="button" class="forte volta">Pronto</button><span data-tito></span></section>
+<section class="painel lado" id="camera" hidden><h2>Câmera</h2><fieldset class="escolhas" id="zooms"><legend>Zoom</legend></fieldset><div id="camLinhas"></div><button type="button" id="camPadrao">Voltar ao padrão</button><button type="button" class="forte volta">Pronto</button><span data-tito></span></section>
+<section class="painel" id="controles" hidden><h2>Trocar teclado e controle</h2><div id="listaDisp"></div><p id="padsMsg" class="nota"></p><button type="button" id="configurar">Configurar os botões do controle</button><button type="button" class="forte volta">Pronto</button><span data-tito></span></section>
+<section class="painel" id="cfg" hidden><h2>Configurar controle</h2><p id="cfgTxt" role="status"></p><button type="button" id="cfgPula">Pular este</button><button type="button" id="cfgPadrao">Voltar ao padrão</button><button type="button" class="volta">Cancelar</button></section>
+<section class="painel" id="pausa" hidden><h2>Pausa</h2><p id="pausaMsg"></p><button type="button" class="forte" id="pContinua">Continuar</button><div class="par"><button type="button" data-vai="camera">Câmera</button><button type="button" data-vai="som">Som</button></div><button type="button" data-vai="controles">Trocar teclado e controle</button><button type="button" id="pReplay" data-vai="jogadas">Ver replay</button><div class="par"><button type="button" data-vai="como">Como se joga</button><button type="button" class="tema"></button></div><button type="button" class="ajudar"></button><button type="button" id="pSai">Sair para o menu</button><span data-tito></span></section>
+<section class="painel" id="jogadas" hidden><h2>Últimas jogadas</h2><div id="listaJogadas"></div><button type="button" class="forte volta">Voltar</button><span data-tito></span></section>
+<section class="painel" id="aposta" hidden><h2 id="apostaT"></h2><p>Quantas petecas cada um põe no triângulo?</p><div id="apostaN"></div><p class="nota" id="apostaP"></p></section>
+<section class="painel" id="fim" hidden><h2 id="fimT"></h2><div id="fimLista"></div><p id="fimMoedas"></p><button type="button" class="forte" id="fDeNovo">Jogar de novo</button><button type="button" id="fFacil" hidden>Quer tentar no Fácil?</button><div class="par"><button type="button" id="fRever">Rever a última jogada</button><button type="button" id="fLoja">Ir para a loja</button></div><div class="par"><button type="button" id="fMenu">Menu</button><button type="button" class="tito grande">Mais jogos no Tito Games</button></div></section>
+<section class="painel" id="pergunta" role="alertdialog" aria-labelledby="pgT" hidden><h2 id="pgT"></h2><p id="pgP"></p><button type="button" class="forte" id="pgNao"></button><button type="button" id="pgSim"></button></section>
+
+<section id="reprodutor" hidden aria-label="Replay">
+  <header><h2 id="rpTitulo"></h2><button type="button" id="rpGuarda">Guardar no jogo</button><button type="button" id="rpVideo">Salvar vídeo</button><button type="button" id="rpSai">Sair</button></header>
+  <p id="rpMsg" role="status"></p>
+  <footer><div class="rpLinha"><input id="rpLinha" type="range" min="0" max="1000" value="0" aria-label="Tempo do replay"><i id="rpLance"></i></div>
+    <div class="rpBotoes"><span id="rpTempo"></span><button type="button" id="rpVolta" aria-label="Voltar 1 segundo"><svg viewBox="0 0 24 24"><path d="M12 5 3 12l9 7zM21 5l-9 7 9 7z"/></svg></button><button type="button" id="rpToca" aria-label="Pausar"><svg viewBox="0 0 24 24"><path/></svg></button><button type="button" id="rpAvanca" aria-label="Avançar 1 segundo"><svg viewBox="0 0 24 24"><path d="m12 5 9 7-9 7zM3 5l9 7-9 7z"/></svg></button><div id="rpVels" role="group" aria-label="Velocidade"></div><button type="button" id="rpComeco">Do começo</button></div></footer>
+</section>
+<section id="gravando" class="painel" hidden><h2 id="gvT">Gravando o vídeo</h2><p id="gvP">Não saia desta tela.</p><progress id="gvB" max="1" value="0"></progress><button type="button" class="forte" id="gvSalva" hidden>Salvar no aparelho</button><button type="button" id="gvManda" hidden>Compartilhar</button><button type="button" id="gvFecha">Cancelar</button></section>
+
+<div id="carregando" role="status">
+  <p class="cgNome">Peteca</p>
+  <div class="cgCena" aria-hidden="true"><svg viewBox="0 0 460 210">
+    <path d="M0 168h460v42H0z" fill="#b9683a"/><path d="M0 168h460v5H0z" fill="#e6a46b"/>
+    <path d="M268 194 342 160l74 34z" fill="none" stroke="#4a1f0c" stroke-width="5" stroke-linejoin="round"/>
+    <g class="cgAlvo a1"><circle cx="322" cy="180" r="13" fill="#3e7fd0"/><path d="M315 173q8 6 12 13" stroke="#fff" stroke-width="4" fill="none"/></g>
+    <g class="cgAlvo a2"><circle cx="350" cy="172" r="13" fill="#3f9d4a"/><path d="M343 165q8 6 12 13" stroke="#e8f7b0" stroke-width="4" fill="none"/></g>
+    <g class="cgAlvo a3"><circle cx="372" cy="184" r="13" fill="#a02a4a"/><path d="M365 177q8 6 12 13" stroke="#ffc2cf" stroke-width="4" fill="none"/></g>
+    <g class="cgCap"><circle cx="118" cy="176" r="17" fill="#ffc629"/><path d="M106 168q12-8 24 6M108 182q10 6 20 0" stroke="#ff7a1a" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+    <g class="cgMao"><path d="M0 128h46q22 0 30 14l12 18q4 8-4 11-7 2-12-5l-9-12-3 20q-1 9-9 9H22Q8 182 0 176z" fill="#a4663e"/><g class="cgDedo"><path d="M52 140q24-6 42 10l8 9q5 7-1 11-6 3-12-3-14-13-34-12z" fill="#b87a50"/></g></g>
+    <text class="cgGrito" x="346" y="96" text-anchor="middle">Tirou!</text>
+  </svg></div>
+  <div class="cgTrilho" aria-hidden="true"><i id="cgBarra"></i><b class="cgBuraco"></b><div id="cgAnda"><svg viewBox="0 0 30 30" width="30" height="30"><circle cx="15" cy="15" r="14" fill="#1d6fe0"/><path d="M4 11q10-9 21 2M5 20q10 8 20-1" stroke="#fff" stroke-width="4" fill="none"/></svg></div></div>
+  <p id="cgTexto">Batendo a terra...</p><p id="cgDica"></p>
+  <div id="cgErro" hidden><button type="button" onclick="location.reload()">Tentar de novo</button><button type="button" onclick="location.href='https://enosgomes.github.io/tito-games/'">Mais jogos no Tito Games</button></div>
+</div>
+<script type="module">
+import('./js/jogo.js').catch(e => { console.error(e); document.getElementById('cgTexto').textContent = 'O jogo não abriu. Confira a internet e tente de novo.'; document.getElementById('cgErro').hidden = false; });
+</script>
+</body>
+</html>
